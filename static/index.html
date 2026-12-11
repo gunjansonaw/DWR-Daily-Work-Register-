@@ -1,0 +1,734 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#2563eb" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <title>Software Engineer — Daily Work Register</title>
+  <link rel="manifest" href="/manifest.json" />
+  <link rel="icon" href="/icon.svg" type="image/svg+xml" />
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <div id="pin-lock-screen" class="pin-lock-screen hidden">
+    <div class="pin-card card">
+      <h2>🔒 Unlock Work Register</h2>
+      <p class="muted">Enter your passcode to access your engineering logs</p>
+      <form id="pin-login-form" class="pin-form">
+        <input id="pin-input" type="password" inputmode="numeric" placeholder="Enter PIN / Passcode" autocomplete="current-password" required />
+        <button class="btn btn-primary btn-full" type="submit">Unlock</button>
+      </form>
+      <p id="pin-error" class="pin-error hidden">Incorrect PIN. Try again.</p>
+    </div>
+  </div>
+
+  <div id="mobile-backdrop" class="mobile-backdrop hidden"></div>
+
+  <div class="app-shell">
+    <!-- Sidebar -->
+    <aside id="app-sidebar" class="sidebar">
+      <div class="brand">
+        <div class="brand-icon" aria-hidden="true">⌘</div>
+        <div>
+          <div class="brand-title">Work Register</div>
+          <div class="brand-sub">Engineering Log &amp; Hub</div>
+        </div>
+      </div>
+
+      <button id="btn-log-today" class="btn btn-primary btn-full" type="button">
+        + Log Today's Work
+      </button>
+
+      <nav class="nav-list" aria-label="Primary Navigation">
+        <button class="nav-item active" data-view="dashboard" type="button">
+          <span class="nav-dot"></span> Dashboard
+        </button>
+        <button class="nav-item" data-view="daily" type="button">
+          <span class="nav-dot"></span> Daily Work Log
+        </button>
+        <button class="nav-item" data-view="weekly" type="button">
+          <span class="nav-dot"></span> Weekly Summary
+        </button>
+        <button class="nav-item" data-view="monthly" type="button">
+          <span class="nav-dot"></span> Monthly Summary
+        </button>
+        <button class="nav-item" data-view="resume" type="button">
+          <span class="nav-dot"></span> Resume Bank
+        </button>
+        <button class="nav-item" data-view="rules" type="button">
+          <span class="nav-dot"></span> Rules &amp; Backup
+        </button>
+      </nav>
+
+      <div class="sidebar-footer">
+        <div class="streak-pill" id="sidebar-streak">Streak: 0 days</div>
+        <button id="btn-theme-toggle" class="btn btn-ghost btn-sm" type="button">
+          ☀ Light Mode
+        </button>
+      </div>
+    </aside>
+
+    <!-- Main Area -->
+    <div class="main-area">
+      <header class="topbar">
+        <div class="topbar-title-wrap">
+          <button id="btn-mobile-menu" class="btn btn-ghost btn-sm mobile-menu-btn" type="button" aria-label="Toggle Menu">☰</button>
+          <div>
+            <h1 id="page-title">Engineering Dashboard</h1>
+            <span id="page-subtitle" class="muted">Real-time overview of logs, bugs solved, git velocity, and impact</span>
+          </div>
+        </div>
+
+        <div class="topbar-actions">
+          <div class="search-box">
+            <input
+              id="global-search-input"
+              type="search"
+              placeholder="Search tickets, bugs, tech, resume bullets..."
+              aria-label="Search register"
+            />
+            <div id="search-results-dropdown" class="search-dropdown hidden"></div>
+          </div>
+          <span id="save-status-badge" class="status-badge">Local SQLite Ready</span>
+        </div>
+      </header>
+
+      <main class="content-scroll">
+        <!-- VIEW 1: DASHBOARD -->
+        <section id="view-dashboard" class="view active">
+          <div class="kpi-grid" id="dashboard-kpis"></div>
+
+          <div class="dash-grid-2">
+            <div class="card">
+              <div class="card-header">
+                <div>
+                  <h2>Consistency Heatmap (Last 90 Days)</h2>
+                  <p class="muted">Click any day to open or create its work log</p>
+                </div>
+                <div class="heatmap-legend">
+                  <span class="muted">Less</span>
+                  <span class="heat-cell level-0"></span>
+                  <span class="heat-cell level-1"></span>
+                  <span class="heat-cell level-2"></span>
+                  <span class="heat-cell level-3"></span>
+                  <span class="muted">More</span>
+                </div>
+              </div>
+              <div id="dashboard-heatmap" class="heatmap-grid"></div>
+            </div>
+
+            <div class="card">
+              <div class="card-header">
+                <div>
+                  <h2>Daily Standup Generator</h2>
+                  <p class="muted">Built automatically from your latest work log</p>
+                </div>
+                <button id="btn-copy-standup" class="btn btn-secondary btn-sm" type="button">Copy Standup</button>
+              </div>
+              <pre id="standup-preview" class="standup-box"></pre>
+            </div>
+          </div>
+
+          <div class="dash-grid-2">
+            <div class="card">
+              <div class="card-header">
+                <div>
+                  <h2>Weekly Hours &amp; Tasks Completed</h2>
+                  <p class="muted">Last 8 logged weeks</p>
+                </div>
+              </div>
+              <div id="chart-weekly-trend" class="chart-container"></div>
+            </div>
+
+            <div class="card">
+              <div class="card-header">
+                <div>
+                  <h2>Top Technologies &amp; Tools</h2>
+                  <p class="muted">Frequency across logged sessions</p>
+                </div>
+              </div>
+              <div id="chart-tech-stack" class="bar-list"></div>
+            </div>
+          </div>
+
+          <div class="dash-grid-2">
+            <div class="card">
+              <div class="card-header">
+                <div>
+                  <h2>Engineering Focus Areas</h2>
+                  <p class="muted">Technical work categories logged</p>
+                </div>
+              </div>
+              <div id="chart-work-categories" class="bar-list"></div>
+            </div>
+
+            <div class="card">
+              <div class="card-header">
+                <div>
+                  <h2>Recent Daily Logs</h2>
+                  <p class="muted">Click any row to edit</p>
+                </div>
+              </div>
+              <div id="dashboard-recent-logs" class="recent-list"></div>
+            </div>
+          </div>
+        </section>
+
+        <!-- VIEW 2: DAILY WORK LOG -->
+        <section id="view-daily" class="view">
+          <div class="toolbar card">
+            <div class="toolbar-left">
+              <button id="btn-prev-day" class="btn btn-ghost btn-sm" type="button">← Prev</button>
+              <input id="daily-date-picker" type="date" class="input-inline" />
+              <button id="btn-next-day" class="btn btn-ghost btn-sm" type="button">Next →</button>
+              <button id="btn-jump-today" class="btn btn-secondary btn-sm" type="button">Today</button>
+              <select id="daily-history-select" class="input-inline" aria-label="Saved logs">
+                <option value="">Jump to saved log...</option>
+              </select>
+            </div>
+            <div class="toolbar-right">
+              <span id="daily-exists-pill" class="pill pill-muted">New Entry</span>
+              <button id="btn-export-daily-md" class="btn btn-secondary btn-sm" type="button">Export MD</button>
+              <button id="btn-delete-daily" class="btn btn-danger btn-sm" type="button">Delete</button>
+              <button id="btn-save-daily" class="btn btn-primary" type="button">Save Daily Log</button>
+            </div>
+          </div>
+
+          <!-- Header Metadata -->
+          <div class="card">
+            <div class="card-header">
+              <h2>1. Daily Work Log — Session Details</h2>
+              <span class="muted">Auto-fills Day of Week from selected Date</span>
+            </div>
+            <div class="form-grid-3">
+              <label class="field">
+                <span>Date</span>
+                <input id="f-log-date" type="date" />
+              </label>
+              <label class="field">
+                <span>Day</span>
+                <select id="f-day-of-week">
+                  <option>Monday</option>
+                  <option>Tuesday</option>
+                  <option>Wednesday</option>
+                  <option>Thursday</option>
+                  <option>Friday</option>
+                  <option>Saturday</option>
+                  <option>Sunday</option>
+                </select>
+              </label>
+              <label class="field">
+                <span>Working Hours</span>
+                <input id="f-working-hours" type="number" step="0.5" min="0" max="24" placeholder="8.0" />
+              </label>
+              <label class="field">
+                <span>Team / Project</span>
+                <input id="f-team-project" type="text" placeholder="e.g. Platform Core / Payments API" />
+              </label>
+              <label class="field">
+                <span>Manager / Mentor</span>
+                <input id="f-manager-mentor" type="text" placeholder="e.g. Alex Rivera" />
+              </label>
+              <label class="field">
+                <span>Work Location</span>
+                <select id="f-work-location">
+                  <option value="Office">Office</option>
+                  <option value="Remote">Remote</option>
+                  <option value="Hybrid">Hybrid</option>
+                </select>
+              </label>
+            </div>
+          </div>
+
+          <!-- A. Tasks and Tickets -->
+          <div class="card">
+            <div class="card-header">
+              <h2>A. Tasks and Tickets</h2>
+              <button id="btn-add-task" class="btn btn-secondary btn-sm" type="button">+ Add Task Row</button>
+            </div>
+            <div class="table-wrap">
+              <table class="data-table">
+                <thead>
+                  <tr>
+                    <th style="width: 44px">#</th>
+                    <th style="width: 150px">Task / Ticket ID</th>
+                    <th>Description</th>
+                    <th style="width: 130px">Priority</th>
+                    <th style="width: 145px">Status</th>
+                    <th style="width: 54px"></th>
+                  </tr>
+                </thead>
+                <tbody id="tasks-tbody"></tbody>
+              </table>
+            </div>
+          </div>
+
+          <!-- B. Technical Work Performed -->
+          <div class="card">
+            <div class="card-header">
+              <h2>B. Technical Work Performed</h2>
+              <span class="muted">Record concrete implementation details (query tuning, edge cases, endpoints)</span>
+            </div>
+            <div class="form-grid-2">
+              <label class="field">
+                <span>Feature Development</span>
+                <textarea id="tw-feature_dev" rows="2" placeholder="Implemented..."></textarea>
+              </label>
+              <label class="field">
+                <span>Backend / API Development</span>
+                <textarea id="tw-backend_api" rows="2" placeholder="Built endpoints, auth, validation..."></textarea>
+              </label>
+              <label class="field">
+                <span>Frontend Development</span>
+                <textarea id="tw-frontend_dev" rows="2" placeholder="UI components, state, accessibility..."></textarea>
+              </label>
+              <label class="field">
+                <span>Database / SQL Work</span>
+                <textarea id="tw-database_sql" rows="2" placeholder="Migrations, indexes, query optimization..."></textarea>
+              </label>
+              <label class="field">
+                <span>Infrastructure / DevOps</span>
+                <textarea id="tw-infra_devops" rows="2" placeholder="Docker, CI/CD, Kubernetes, cloud config..."></textarea>
+              </label>
+              <label class="field">
+                <span>Testing / Debugging</span>
+                <textarea id="tw-testing_debugging" rows="2" placeholder="Unit/integration tests, profiling..."></textarea>
+              </label>
+              <label class="field span-2">
+                <span>Code Refactoring / Optimization</span>
+                <textarea id="tw-refactoring_opt" rows="2" placeholder="Reduced complexity, eliminated N+1 queries..."></textarea>
+              </label>
+            </div>
+          </div>
+
+          <!-- C. Technologies and Tools Used -->
+          <div class="card">
+            <div class="card-header">
+              <div>
+                <h2>C. Technologies and Tools Used</h2>
+                <p class="muted">Add or remove rows based on the actual stack used today</p>
+              </div>
+              <button id="btn-add-tech" class="btn btn-secondary btn-sm" type="button">+ Add Technology</button>
+            </div>
+            <div class="table-wrap">
+              <table class="data-table">
+                <thead>
+                  <tr>
+                    <th style="width: 240px">Technology / Tool</th>
+                    <th>How I Used It</th>
+                    <th style="width: 54px"></th>
+                  </tr>
+                </thead>
+                <tbody id="tech-tbody"></tbody>
+              </table>
+            </div>
+          </div>
+
+          <!-- D. Bugs and Problems Solved -->
+          <div class="card">
+            <div class="card-header">
+              <div>
+                <h2>D. Bugs and Problems Solved</h2>
+                <p class="muted">Document exact root cause analysis and resolution steps</p>
+              </div>
+              <button id="btn-add-bug" class="btn btn-secondary btn-sm" type="button">+ Add Bug / Problem</button>
+            </div>
+            <div class="table-wrap">
+              <table class="data-table">
+                <thead>
+                  <tr>
+                    <th>Problem</th>
+                    <th>Root Cause</th>
+                    <th>Solution</th>
+                    <th>Result</th>
+                    <th style="width: 110px">Actions</th>
+                  </tr>
+                </thead>
+                <tbody id="bugs-tbody"></tbody>
+              </table>
+            </div>
+          </div>
+
+          <!-- E. Git and Code Contributions -->
+          <div class="card">
+            <div class="card-header">
+              <h2>E. Git and Code Contributions</h2>
+              <span class="muted">Include branch names, commit counts/hashes, and PR links</span>
+            </div>
+            <div class="form-grid-2">
+              <label class="field">
+                <span>Branch Created / Used</span>
+                <input id="git-branch" type="text" placeholder="feat/ticket-123-rate-limiter" />
+              </label>
+              <label class="field">
+                <span>Commits Made</span>
+                <input id="git-commits" type="text" placeholder="e.g. 4 commits (a1b2c3d, e4f5g6h)" />
+              </label>
+              <label class="field">
+                <span>Pull Requests Opened</span>
+                <input id="git-prs_opened" type="text" placeholder="e.g. 1 PR (#412 - Add Redis caching)" />
+              </label>
+              <label class="field">
+                <span>Code Reviews Completed</span>
+                <input id="git-reviews_completed" type="text" placeholder="e.g. 2 PRs reviewed (#408, #410)" />
+              </label>
+              <label class="field">
+                <span>Code Reviews Received</span>
+                <input id="git-reviews_received" type="text" placeholder="Feedback on concurrency guard" />
+              </label>
+              <label class="field">
+                <span>Files / Modules Modified</span>
+                <input id="git-files_modified" type="text" placeholder="api/routes.py, db/queries.py" />
+              </label>
+              <label class="field span-2">
+                <span>Tests Written or Updated</span>
+                <input id="git-tests_written" type="text" placeholder="Added 6 pytest unit tests for retry backoff" />
+              </label>
+            </div>
+          </div>
+
+          <!-- F. Daily Deliverables -->
+          <div class="card">
+            <div class="card-header">
+              <h2>F. Daily Deliverables</h2>
+              <span class="muted">Check off completed status blocks</span>
+            </div>
+            <div class="deliverables-list">
+              <div class="deliverable-row">
+                <label class="check-label"><input type="checkbox" id="deliv-completed_checked" /> Completed Today</label>
+                <textarea id="deliv-completed_today" rows="2" placeholder="Finished items..."></textarea>
+              </div>
+              <div class="deliverable-row">
+                <label class="check-label"><input type="checkbox" id="deliv-in_progress_checked" /> Still in Progress</label>
+                <textarea id="deliv-still_in_progress" rows="2" placeholder="Active work carrying over..."></textarea>
+              </div>
+              <div class="deliverable-row">
+                <label class="check-label"><input type="checkbox" id="deliv-pending_checked" /> Pending Tasks</label>
+                <textarea id="deliv-pending_tasks" rows="2" placeholder="Queued tasks..."></textarea>
+              </div>
+              <div class="deliverable-row">
+                <label class="check-label"><input type="checkbox" id="deliv-blockers_checked" /> Blockers / Dependencies</label>
+                <textarea id="deliv-blockers" rows="2" placeholder="Waiting on staging env, design sign-off..."></textarea>
+              </div>
+              <div class="deliverable-row">
+                <label class="check-label"><input type="checkbox" id="deliv-next_plan_checked" /> Next Working Day's Plan</label>
+                <textarea id="deliv-next_day_plan" rows="2" placeholder="First priority tomorrow..."></textarea>
+              </div>
+            </div>
+          </div>
+
+          <!-- G. Engineering Learnings -->
+          <div class="card">
+            <div class="card-header">
+              <h2>G. Engineering Learnings</h2>
+            </div>
+            <div class="form-grid-2">
+              <label class="field">
+                <span>New Technical Concepts Learned</span>
+                <textarea id="lrn-new_concepts" rows="2"></textarea>
+              </label>
+              <label class="field">
+                <span>Architecture / System Design Insights</span>
+                <textarea id="lrn-architecture_insights" rows="2"></textarea>
+              </label>
+              <label class="field">
+                <span>Feedback Received</span>
+                <textarea id="lrn-feedback_received" rows="2"></textarea>
+              </label>
+              <label class="field">
+                <span>Mistakes or Improvements Identified</span>
+                <textarea id="lrn-mistakes_improvements" rows="2"></textarea>
+              </label>
+              <label class="field span-2">
+                <span>Documentation / Resources Referred To</span>
+                <textarea id="lrn-docs_resources" rows="2"></textarea>
+              </label>
+            </div>
+          </div>
+
+          <!-- H. Impact and Accomplishments -->
+          <div class="card">
+            <div class="card-header">
+              <div>
+                <h2>H. Impact and Accomplishments</h2>
+                <p class="warning-note">⚠ Don't invent metrics. Record observable results if unmeasured and measure later.</p>
+              </div>
+              <button id="btn-promote-impact-resume" class="btn btn-secondary btn-sm" type="button">
+                + Send to Resume Bank
+              </button>
+            </div>
+            <div class="form-grid-2">
+              <label class="field">
+                <span>Time Saved</span>
+                <input id="imp-time_saved" type="text" placeholder="e.g. Reduced deploy time from 18m to 6m" />
+              </label>
+              <label class="field">
+                <span>Performance Improvement</span>
+                <input id="imp-performance_improvement" type="text" placeholder="e.g. p95 latency 920ms -> 240ms" />
+              </label>
+              <label class="field">
+                <span>Bugs Eliminated</span>
+                <input id="imp-bugs_eliminated" type="text" />
+              </label>
+              <label class="field">
+                <span>APIs / Services Delivered</span>
+                <input id="imp-apis_delivered" type="text" />
+              </label>
+              <label class="field">
+                <span>Users / Teams Benefited</span>
+                <input id="imp-users_benefited" type="text" />
+              </label>
+              <label class="field">
+                <span>Automation Introduced</span>
+                <input id="imp-automation_introduced" type="text" />
+              </label>
+              <label class="field span-2">
+                <span>Other Measurable Impact</span>
+                <input id="imp-other_impact" type="text" />
+              </label>
+            </div>
+          </div>
+
+          <!-- I. End-of-Day Summary -->
+          <div class="card">
+            <div class="card-header">
+              <h2>I. End-of-Day Summary</h2>
+              <button id="btn-save-daily-bottom" class="btn btn-primary" type="button">Save Daily Log</button>
+            </div>
+            <div class="form-grid-2">
+              <label class="field">
+                <span>What did I accomplish today?</span>
+                <textarea id="sm-accomplished" rows="3"></textarea>
+              </label>
+              <label class="field">
+                <span>What was technically challenging?</span>
+                <textarea id="sm-challenging" rows="3"></textarea>
+              </label>
+              <label class="field">
+                <span>What did I learn?</span>
+                <textarea id="sm-learned" rows="3"></textarea>
+              </label>
+              <label class="field">
+                <span>What should I focus on tomorrow?</span>
+                <textarea id="sm-focus_tomorrow" rows="3"></textarea>
+              </label>
+            </div>
+          </div>
+        </section>
+
+        <!-- VIEW 3: WEEKLY SUMMARY -->
+        <section id="view-weekly" class="view">
+          <div class="toolbar card">
+            <div class="toolbar-left">
+              <label class="inline-label">Week Starting (Mon):
+                <input id="weekly-start-input" type="date" class="input-inline" />
+              </label>
+              <label class="inline-label">To (Fri):
+                <input id="weekly-end-input" type="date" class="input-inline" />
+              </label>
+              <button id="btn-weekly-autopopulate" class="btn btn-secondary btn-sm" type="button">
+                ⚡ Auto-Populate from Daily Logs
+              </button>
+              <select id="weekly-history-select" class="input-inline">
+                <option value="">Saved weeks...</option>
+              </select>
+            </div>
+            <div class="toolbar-right">
+              <button id="btn-export-weekly-md" class="btn btn-secondary btn-sm" type="button">Export MD</button>
+              <button id="btn-delete-weekly" class="btn btn-danger btn-sm" type="button">Delete</button>
+              <button id="btn-save-weekly" class="btn btn-primary" type="button">Save Weekly Summary</button>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-header">
+              <h2>2. Weekly Engineering Summary</h2>
+              <span id="weekly-source-info" class="muted">Complete every Friday to synthesize technical contributions</span>
+            </div>
+            <div class="form-grid-2">
+              <label class="field"><span>Major Tasks Completed</span><textarea id="wk-major_tasks" rows="3"></textarea></label>
+              <label class="field"><span>Features Delivered</span><textarea id="wk-features_delivered" rows="3"></textarea></label>
+              <label class="field"><span>Bugs Resolved</span><textarea id="wk-bugs_resolved" rows="3"></textarea></label>
+              <label class="field"><span>PRs Merged</span><textarea id="wk-prs_merged" rows="3"></textarea></label>
+              <label class="field"><span>Technologies Used</span><textarea id="wk-technologies_used" rows="2"></textarea></label>
+              <label class="field"><span>Major Challenges</span><textarea id="wk-major_challenges" rows="2"></textarea></label>
+              <label class="field"><span>New Concepts Learned</span><textarea id="wk-new_concepts" rows="2"></textarea></label>
+              <label class="field"><span>Measurable Impact</span><textarea id="wk-measurable_impact" rows="2"></textarea></label>
+              <label class="field span-2"><span>Pending Work</span><textarea id="wk-pending_work" rows="2"></textarea></label>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-header"><h2>Weekly Reflection</h2></div>
+            <div class="form-grid-1">
+              <label class="field"><span>Biggest Engineering Achievement This Week</span><textarea id="wk-biggest_achievement" rows="2"></textarea></label>
+              <label class="field"><span>Most Challenging Problem Solved</span><textarea id="wk-most_challenging_problem" rows="2"></textarea></label>
+              <label class="field"><span>Feedback Received from the Team</span><textarea id="wk-team_feedback" rows="2"></textarea></label>
+            </div>
+          </div>
+        </section>
+
+        <!-- VIEW 4: MONTHLY SUMMARY -->
+        <section id="view-monthly" class="view">
+          <div class="toolbar card">
+            <div class="toolbar-left">
+              <label class="inline-label">Month:
+                <input id="monthly-key-input" type="month" class="input-inline" />
+              </label>
+              <button id="btn-monthly-autopopulate" class="btn btn-secondary btn-sm" type="button">
+                ⚡ Auto-Populate from Daily Logs
+              </button>
+              <select id="monthly-history-select" class="input-inline">
+                <option value="">Saved months...</option>
+              </select>
+            </div>
+            <div class="toolbar-right">
+              <button id="btn-export-monthly-md" class="btn btn-secondary btn-sm" type="button">Export MD</button>
+              <button id="btn-delete-monthly" class="btn btn-danger btn-sm" type="button">Delete</button>
+              <button id="btn-save-monthly" class="btn btn-primary" type="button">Save Monthly Summary</button>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-header">
+              <h2>3. Monthly Engineering Summary</h2>
+              <span id="monthly-source-info" class="muted">End-of-month operational visibility &amp; self-evaluation</span>
+            </div>
+            <div class="form-grid-2">
+              <label class="field"><span>Features Developed</span><textarea id="mo-features_developed" rows="3"></textarea></label>
+              <label class="field"><span>APIs / Services Contributed To</span><textarea id="mo-apis_contributed" rows="3"></textarea></label>
+              <label class="field"><span>Bugs Fixed</span><textarea id="mo-bugs_fixed" rows="3"></textarea></label>
+              <label class="field"><span>PRs Opened / Merged</span><textarea id="mo-prs_opened_merged" rows="3"></textarea></label>
+              <label class="field"><span>Code Reviews Performed</span><textarea id="mo-code_reviews_performed" rows="2"></textarea></label>
+              <label class="field"><span>Tests Added</span><textarea id="mo-tests_added" rows="2"></textarea></label>
+              <label class="field"><span>Systems / Modules Worked On</span><textarea id="mo-systems_worked_on" rows="2"></textarea></label>
+              <label class="field"><span>Technologies Used</span><textarea id="mo-technologies_used" rows="2"></textarea></label>
+              <label class="field"><span>Performance Improvements</span><textarea id="mo-performance_improvements" rows="2"></textarea></label>
+              <label class="field"><span>Automation Delivered</span><textarea id="mo-automation_delivered" rows="2"></textarea></label>
+              <label class="field span-2"><span>Major Contributions</span><textarea id="mo-major_contributions" rows="3"></textarea></label>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-header"><h2>Technical Growth</h2></div>
+            <div class="form-grid-2">
+              <label class="field"><span>New Technologies Learned</span><textarea id="mo-new_technologies" rows="2"></textarea></label>
+              <label class="field"><span>Architecture Concepts Understood</span><textarea id="mo-architecture_concepts" rows="2"></textarea></label>
+              <label class="field"><span>Areas of Improvement</span><textarea id="mo-areas_of_improvement" rows="2"></textarea></label>
+              <label class="field"><span>Responsibilities Gained</span><textarea id="mo-responsibilities_gained" rows="2"></textarea></label>
+            </div>
+          </div>
+        </section>
+
+        <!-- VIEW 5: RESUME ACHIEVEMENT BANK -->
+        <section id="view-resume" class="view">
+          <div class="card info-banner">
+            <div>
+              <strong>4. Resume Achievement Bank Formula:</strong>
+              <code>Action Verb + Technical Implementation + Engineering Challenge + Measurable Outcome</code>
+              <div class="muted" style="margin-top: 4px">
+                Example: Optimized PostgreSQL queries in a Django backend by improving ORM access patterns, reducing API response time from 1.0s to 300ms. (Only use verified numbers!)
+              </div>
+            </div>
+            <button id="btn-export-resume-md" class="btn btn-secondary btn-sm" type="button">Export All Bullets (.md)</button>
+          </div>
+
+          <div class="card">
+            <div class="card-header">
+              <h2 id="resume-form-title">Add Achievement Entry</h2>
+              <div class="toolbar-right">
+                <button id="btn-draft-bullet" class="btn btn-secondary btn-sm" type="button">✨ Compose Bullet</button>
+                <button id="btn-clear-resume-form" class="btn btn-ghost btn-sm hidden" type="button">Cancel Edit</button>
+                <button id="btn-save-resume" class="btn btn-primary" type="button">Save Achievement</button>
+              </div>
+            </div>
+            <input type="hidden" id="res-edit-id" value="" />
+            <div class="form-grid-2">
+              <label class="field">
+                <span>Engineering Work</span>
+                <input id="res-engineering_work" type="text" placeholder="e.g. PostgreSQL queries in Django API" />
+              </label>
+              <label class="field">
+                <span>Technical Challenge</span>
+                <input id="res-technical_challenge" type="text" placeholder="e.g. N+1 ORM queries slowing checkout" />
+              </label>
+              <label class="field">
+                <span>Action Taken</span>
+                <input id="res-action_taken" type="text" placeholder="e.g. Added select_related & composite indexes" />
+              </label>
+              <label class="field">
+                <span>Measurable Result</span>
+                <input id="res-measurable_result" type="text" placeholder="e.g. Reduced p95 API latency from 1.0s to 300ms" />
+              </label>
+              <label class="field">
+                <span>Source Date (Optional)</span>
+                <input id="res-source_date" type="date" />
+              </label>
+              <label class="field">
+                <span>Tags (Optional)</span>
+                <input id="res-tags" type="text" placeholder="Backend, PostgreSQL, Performance" />
+              </label>
+              <label class="field span-2">
+                <span>Final Resume Bullet</span>
+                <textarea id="res-resume_bullet" rows="2" placeholder="Action Verb + Technical Implementation + Engineering Challenge + Measurable Outcome"></textarea>
+              </label>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-header">
+              <h2>Saved Resume Bullets (<span id="resume-count">0</span>)</h2>
+            </div>
+            <div class="table-wrap">
+              <table class="data-table">
+                <thead>
+                  <tr>
+                    <th>Engineering Work</th>
+                    <th>Technical Challenge</th>
+                    <th>Action Taken</th>
+                    <th>Measurable Result</th>
+                    <th>Resume Bullet</th>
+                    <th style="width: 145px">Actions</th>
+                  </tr>
+                </thead>
+                <tbody id="resume-tbody"></tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <!-- VIEW 6: RULES & BACKUP -->
+        <section id="view-rules" class="view">
+          <div class="card">
+            <div class="card-header">
+              <h2>5. Rules for Maintaining This Register</h2>
+              <span class="muted">Interactive checklist for keeping your engineering log high-signal</span>
+            </div>
+            <div id="rules-checklist" class="rules-list"></div>
+          </div>
+
+          <div class="card">
+            <div class="card-header">
+              <h2>Local Data Backup &amp; Restore</h2>
+              <span class="muted">All data is stored locally on your PC in SQLite</span>
+            </div>
+            <div class="backup-actions">
+              <button id="btn-export-json" class="btn btn-primary" type="button">Download Full JSON Backup</button>
+              <label class="btn btn-secondary file-btn">
+                Restore / Import JSON Backup
+                <input id="input-import-json" type="file" accept=".json,application/json" hidden />
+              </label>
+            </div>
+            <p class="muted" id="db-location-label" style="margin-top: 12px"></p>
+          </div>
+        </section>
+      </main>
+    </div>
+  </div>
+
+  <div id="toast-container" class="toast-container" aria-live="polite"></div>
+  <script src="/app.js"></script>
+</body>
+</html>
